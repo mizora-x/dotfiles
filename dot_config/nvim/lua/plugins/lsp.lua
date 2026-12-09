@@ -3,17 +3,19 @@ return {
     {
         "williamboman/mason.nvim",
         -- build = ":MasonUpdate", -- :MasonUpdate updates registry contents
-        init = function()
-            require("mason").setup({
-                ui = {
-                    icons = {
-                        package_installed = "✓",
-                        package_pending = "➜",
-                        package_uninstalled = "✗"
-                    }
+        -- setup は init ではなく opts/config で行う。init はプラグインのロード前に
+        -- 実行され、プラグイン間の実行順も保証されないため、mason-lspconfig の
+        -- init が先に走ると "mason.nvim has not been set up" 警告が出ていた。
+        -- opts/config なら dependencies の順（mason → mason-lspconfig）で呼ばれる。
+        opts = {
+            ui = {
+                icons = {
+                    package_installed = "✓",
+                    package_pending = "➜",
+                    package_uninstalled = "✗"
                 }
-            })
-        end,
+            }
+        },
     },
     {
         "williamboman/mason-lspconfig.nvim",
@@ -22,26 +24,19 @@ return {
             { "williamboman/mason.nvim" },
             { "neovim/nvim-lspconfig" },
         },
-        init = function()
-            -- Setup mason-lspconfig with the new v0.11 API
-            require("mason-lspconfig").setup({
-                -- Automatically enable installed servers
-                automatic_enable = true,
+        config = function()
+            -- 全サーバー共通の capabilities を vim.lsp.config('*') で設定する。
+            -- automatic_enable が setup 時にサーバーを有効化するので、その前に設定しておく。
+            vim.lsp.config('*', {
+                capabilities = require('cmp_nvim_lsp').default_capabilities(),
             })
-            
-            -- Setup global capabilities for all servers
-            local capabilities = require('cmp_nvim_lsp').default_capabilities()
-            
-            -- Configure LSP servers using the new vim.lsp.config API
-            -- This replaces the old setup_handlers approach
-            -- vim.lsp.config.bashls = {
-               -- capabilities = capabilities,
-               -- filetypes = { "sh", "zsh" }
-            -- }
-            
-            -- Enable all configured servers
-            vim.lsp.enable({
-                capabilities = capabilities,
+
+            -- サーバー個別の設定が必要な場合はここに書く
+            -- vim.lsp.config('bashls', { filetypes = { "sh", "zsh" } })
+
+            -- mason でインストール済みのサーバーを自動で vim.lsp.enable する
+            require("mason-lspconfig").setup({
+                automatic_enable = true,
             })
         end,
     },
